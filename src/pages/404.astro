@@ -1,0 +1,33 @@
+---
+import Layout from '../layouts/Layout.astro';
+import PerspectiveGrid from '../components/PerspectiveGrid.astro';
+import { profile } from '../data/portfolio';
+---
+
+<Layout
+  title={`404 | ${profile.displayName}`}
+  active="none"
+  showIdentity={true}
+  showFooter={false}
+  bodyClass="is-home"
+>
+  <main class="home-main">
+    <section class="ken-hero" aria-labelledby="err-heading">
+      <div class="ken-hero-backdrop" aria-hidden="true">
+        <div class="ken-hero-gradient"></div>
+        <div class="ken-hero-grid-wrap">
+          <PerspectiveGrid idSuffix="err" />
+        </div>
+        <div class="ken-hero-vignette"></div>
+      </div>
+      <div class="ken-hero-center">
+        <h1 class="ken-wordmark" id="err-heading">404</h1>
+        <div class="ken-hero-sub">
+          <p class="ken-kicker">PAGE NOT FOUND</p>
+          <p class="ken-tagline">The page you are looking for does not exist.</p>
+          <a class="maroon-submit err-btn" href="/">Back to Home →</a>
+        </div>
+      </div>
+    </section>
+  </main>
+</Layout>

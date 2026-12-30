@@ -1,0 +1,28 @@
+---
+import { about, profile } from '../data/portfolio';
+---
+
+<section class="section about-section" id="about" aria-labelledby="about-title">
+  <div class="section-heading" data-reveal>
+    <p class="eyebrow">01 — About</p>
+    <h2 id="about-title">{about.title}</h2>
+  </div>
+  <div class="about-grid">
+    <article class="glass-card about-card" data-reveal style="--delay: 80ms">
+      <div class="about-card-top">
+        <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>Whoami</span>
+      </div>
+      <p>{about.whoamiText}</p>
+      <div class="skill-pills">{about.checklist.map((item) => <span>{item}</span>)}</div>
+    </article>
+    <aside class="profile-card glass-card" data-reveal style="--delay: 160ms">
+      <img src={profile.avatar} alt="" width="92" height="92" loading="lazy" />
+      <div>
+        <h3>{profile.name}</h3>
+        <p>{profile.major} · {profile.school}</p>
+        <span class="location-line">{profile.location}</span>
+      </div>
+    </aside>
+  </div>
+</section>

@@ -1,0 +1,513 @@
+---
+interface Props {
+  /** 'hero' tracks inside .ken-hero, 'page' tracks across viewport on /about & /contact */
+  mode?: 'hero' | 'page';
+}
+
+const { mode = 'page' } = Astro.props;
+---
+
+<div class={`cursor-lens cursor-lens-${mode}`} data-droplet-mode={mode} aria-hidden="true">
+  <div class="lens-glass"></div>
+</div>
+
+<svg class="lens-filters" aria-hidden="true">
+  <filter
+    id="lens-refraction"
+    x="-30%"
+    y="-30%"
+    width="160%"
+    height="160%"
+    color-interpolation-filters="sRGB"
+  >
+    <feColorMatrix
+      in="SourceGraphic"
+      type="matrix"
+      values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"
+      result="lens-chR"
+    />
+    <feColorMatrix
+      in="SourceGraphic"
+      type="matrix"
+      values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0"
+      result="lens-chG"
+    />
+    <feColorMatrix
+      in="SourceGraphic"
+      type="matrix"
+      values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0"
+      result="lens-chB"
+    />
+    <feImage
+      id="lens-dmap"
+      result="lens-dmap-image"
+      x="0"
+      y="0"
+      width="100%"
+      height="100%"
+      preserveAspectRatio="none"
+    />
+    <feDisplacementMap
+      id="lens-disp-r"
+      in="lens-chR"
+      in2="lens-dmap-image"
+      xChannelSelector="R"
+      yChannelSelector="G"
+      scale="88"
+      result="lens-dR"
+    />
+    <feDisplacementMap
+      id="lens-disp-g"
+      in="lens-chG"
+      in2="lens-dmap-image"
+      xChannelSelector="R"
+      yChannelSelector="G"
+      scale="108"
+      result="lens-dG"
+    />
+    <feDisplacementMap
+      id="lens-disp-b"
+      in="lens-chB"
+      in2="lens-dmap-image"
+      xChannelSelector="R"
+      yChannelSelector="G"
+      scale="132"
+      result="lens-dB"
+    />
+    <feBlend in="lens-dR" in2="lens-dG" mode="screen" result="lens-rg" />
+    <feBlend in="lens-rg" in2="lens-dB" mode="screen" />
+  </filter>
+</svg>
+
+<script>
+  // Base dome displacement & true chromatic split (creates crisp blue & orange/red curved fringes like ken-okta.modulify.website)
+  const BASE_DISP = 112;
+  const R_MULT = 0.8;
+  const G_MULT = 0.98;
+  const B_MULT = 1.18;
+
+  const lens = document.querySelector<HTMLElement>('.cursor-lens');
+  const glass = lens?.querySelector<HTMLElement>('.lens-glass');
+  const dmap = document.querySelector<SVGImageElement>('#lens-dmap');
+  const dispR = document.querySelector<SVGFEDisplacementMapElement>('#lens-disp-r');
+  const dispG = document.querySelector<SVGFEDisplacementMapElement>('#lens-disp-g');
+  const dispB = document.querySelector<SVGFEDisplacementMapElement>('#lens-disp-b');
+  const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  if (lens && glass && dmap) {
+    const mode = lens.dataset.dropletMode === 'hero' ? 'hero' : 'page';
+    const isHero = mode === 'hero';
+    const hostEl = isHero
+      ? document.querySelector<HTMLElement>('.ken-hero')
+      : document.querySelector<HTMLElement>('main');
+    const titleEl = isHero
+      ? document.querySelector<HTMLElement>('#hero-wordmark')
+      : document.querySelector<HTMLElement>('h1');
+
+    if (hostEl) {
+      const controller = new AbortController();
+      let vw = window.innerWidth;
+      let vh = window.innerHeight;
+      let tCX = vw / 2;
+      let tCY = vh * 0.48;
+      let tW = vw * 0.5;
+      let tH = vh * 0.2;
+      let active = false;
+      let targetX = tCX;
+      let targetY = tCY;
+      let lensX = tCX;
+      let lensY = tCY;
+      let velX = 0;
+      let velY = 0;
+      let smoothStretch = 0;
+      let smoothAngle = 0;
+      let smoothStrength = 0.92;
+      let lastDisp = -1;
+      let lastTime = 0;
+      let frame = 0;
+      let sceneWrap: HTMLElement | null = null;
+      let clonedMain: HTMLElement | null = null;
+      let clonedCanvas: HTMLCanvasElement | null = null;
+
+      /* True plano-convex dome/glue refraction map (512×512):
+       * clear gentle center, accelerating smooth curvature toward the rim
+       * so straight letters bow organically outward around the droplet! */
+      const bakeDomeMap = () => {
+        const S = 512;
+        const c = document.createElement('canvas');
+        c.width = c.height = S;
+        const g = c.getContext('2d')!;
+        const img = g.createImageData(S, S);
+        const half = S / 2;
+
+        for (let y = 0; y < S; y++) {
+          for (let x = 0; x < S; x++) {
+            const ox = x - half;
+            const oy = y - half;
+            const r = Math.hypot(ox, oy) / half;
+            const clampedR = Math.min(1, r);
+
+            // Smooth optical dome curve: starts softly past r=0.14 and accelerates toward edge
+            const t = Math.max(0, (clampedR - 0.14) / 0.86);
+            const curve = t * t * (3 - 2 * t) * Math.pow(clampedR, 0.72);
+            const dirScale = r > 0.0001 ? 1 / r : 0;
+            const nx = (ox / half) * dirScale;
+            const ny = (oy / half) * dirScale;
+
+            // Signed pull encoded around 128 (±127 full range)
+            const dx = nx * curve * 0.49;
+            const dy = ny * curve * 0.49;
+
+            const i = (y * S + x) * 4;
+            img.data[i] = Math.max(0, Math.min(255, Math.round(128 + dx * 255)));
+            img.data[i + 1] = Math.max(0, Math.min(255, Math.round(128 + dy * 255)));
+            img.data[i + 2] = 128;
+            img.data[i + 3] = 255;
+          }
+        }
+        g.putImageData(img, 0, 0);
+        return c.toDataURL('image/png');
+      };
+      dmap.setAttribute('href', bakeDomeMap());
+
+      const sanitizeClone = (root: HTMLElement) => {
+        root.removeAttribute('id');
+        root.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+        root.querySelectorAll('.cursor-lens, .lens-filters, script').forEach((el) => el.remove());
+        root.querySelectorAll('a, button, input, textarea, select').forEach((el) => {
+          el.setAttribute('tabindex', '-1');
+          el.setAttribute('aria-hidden', 'true');
+        });
+        root.querySelectorAll('[data-hero-reveal], [data-reveal]').forEach((el) => {
+          el.classList.add('is-revealed', 'is-visible');
+          (el as HTMLElement).style.transition = 'none';
+          (el as HTMLElement).style.opacity = '1';
+          (el as HTMLElement).style.transform = 'none';
+          (el as HTMLElement).style.filter = 'none';
+        });
+        // Avoid duplicate SVG gradient IDs inside cloned perspective grids
+        root.querySelectorAll('linearGradient').forEach((grad, idx) => {
+          const oldId = grad.id;
+          const newId = `lens-grad-${idx}`;
+          if (oldId) {
+            grad.id = newId;
+            root.querySelectorAll(`[stroke="url(#${oldId})"]`).forEach((node) => {
+              node.setAttribute('stroke', `url(#${newId})`);
+            });
+          }
+        });
+      };
+
+      const buildScene = () => {
+        const wrap = document.createElement('div');
+        wrap.className = 'lens-scene';
+        wrap.setAttribute('aria-hidden', 'true');
+
+        if (isHero) {
+          const bg = hostEl.querySelector<HTMLElement>('.ken-hero-backdrop');
+          const txt = hostEl.querySelector<HTMLElement>('.ken-hero-center');
+          if (bg) {
+            const cBg = bg.cloneNode(true) as HTMLElement;
+            cBg.classList.add('lens-scene-backdrop');
+            sanitizeClone(cBg);
+            wrap.append(cBg);
+          }
+          // Live mirrored canvas for Membrane black dots inside the droplet
+          const srcCanvas = hostEl.querySelector<HTMLCanvasElement>('.particle-canvas');
+          if (srcCanvas) {
+            const mirror = document.createElement('canvas');
+            mirror.className = 'lens-scene-canvas';
+            clonedCanvas = mirror;
+            wrap.append(mirror);
+          }
+          if (txt) {
+            const cTxt = txt.cloneNode(true) as HTMLElement;
+            cTxt.classList.add('lens-scene-content');
+            sanitizeClone(cTxt);
+            wrap.append(cTxt);
+          }
+        } else {
+          // On /about & /contact, clone the full <main> so scrolled cards, text, orbs, and grids bend inside the droplet!
+          const clone = hostEl.cloneNode(true) as HTMLElement;
+          clone.classList.add('lens-scene-page');
+          sanitizeClone(clone);
+          // Also keep ambient orbs visible immediately
+          wrap.append(clone);
+          clonedMain = clone;
+        }
+
+        glass.replaceChildren(wrap);
+        sceneWrap = wrap;
+      };
+
+      // Mirror input values (typing in /contact textarea shows live inside the droplet!)
+      const syncFormInputs = () => {
+        if (!clonedMain || isHero) return;
+        const srcFields = hostEl.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea');
+        const dstFields = clonedMain.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input, textarea');
+        srcFields.forEach((src, i) => {
+          const dst = dstFields[i];
+          if (!dst) return;
+          if (src instanceof HTMLInputElement && dst instanceof HTMLInputElement && src.type === 'radio') {
+            dst.checked = src.checked;
+          } else {
+            dst.value = src.value;
+          }
+        });
+      };
+
+      const syncMetrics = () => {
+        vw = window.innerWidth;
+        vh = window.innerHeight;
+
+        if (isHero) {
+          const hRect = hostEl.getBoundingClientRect();
+          vw = hRect.width;
+          vh = hRect.height;
+          if (titleEl) {
+            const wRect = titleEl.getBoundingClientRect();
+            tW = wRect.width;
+            tH = wRect.height;
+            tCX = wRect.left - hRect.left + tW / 2;
+            tCY = wRect.top - hRect.top + tH / 2;
+          }
+          if (sceneWrap) {
+            sceneWrap.style.width = `${vw}px`;
+            sceneWrap.style.height = `${vh}px`;
+            const cTxt = sceneWrap.querySelector<HTMLElement>('.lens-scene-content');
+            const realTxt = hostEl.querySelector<HTMLElement>('.ken-hero-center');
+            if (cTxt && realTxt) {
+              const r = realTxt.getBoundingClientRect();
+              cTxt.style.width = `${r.width}px`;
+              cTxt.style.left = `${r.left - hRect.left}px`;
+              cTxt.style.top = `${r.top - hRect.top}px`;
+            }
+          }
+          if (clonedCanvas) {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            clonedCanvas.width = Math.round(vw * dpr);
+            clonedCanvas.height = Math.round(vh * dpr);
+            clonedCanvas.style.width = `${vw}px`;
+            clonedCanvas.style.height = `${vh}px`;
+          }
+        } else {
+          if (titleEl) {
+            const wRect = titleEl.getBoundingClientRect();
+            tW = wRect.width;
+            tH = wRect.height;
+            tCX = wRect.left + tW / 2;
+            tCY = wRect.top + tH / 2;
+          } else {
+            tCX = vw * 0.5;
+            tCY = vh * 0.35;
+          }
+          if (sceneWrap && clonedMain) {
+            const pageH = Math.max(hostEl.scrollHeight, document.documentElement.scrollHeight);
+            sceneWrap.style.width = `${vw}px`;
+            sceneWrap.style.height = `${pageH}px`;
+            clonedMain.style.width = `${vw}px`;
+          }
+        }
+      };
+
+      const update = (now: number) => {
+        const dt = lastTime ? Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000)) : 1 / 60;
+        lastTime = now;
+
+        if (!active) {
+          if (isHero) {
+            targetX = tCX + Math.sin(now * 0.00032) * Math.min(tW * 0.28, vw * 0.22);
+            targetY = tCY + Math.cos(now * 0.00024) * Math.min(tH * 0.36, vh * 0.055);
+          } else {
+            // Subtle calm hover drift near the upper-right heading on subpages when idle
+            targetX = vw * 0.68 + Math.sin(now * 0.00028) * Math.min(110, vw * 0.12);
+            targetY = Math.min(vh * 0.42, 320) + Math.cos(now * 0.00021) * 44;
+          }
+        }
+
+        if (motionQuery.matches) {
+          lensX = targetX;
+          lensY = targetY;
+          velX = 0;
+          velY = 0;
+        } else {
+          // Smooth critically damped liquid-weight spring follow
+          const stiffness = 115;
+          const damping = 15;
+          velX += ((targetX - lensX) * stiffness - velX * damping) * dt;
+          velY += ((targetY - lensY) * stiffness - velY * damping) * dt;
+          lensX += velX * dt;
+          lensY += velY * dt;
+        }
+
+        const speed = Math.hypot(velX, velY);
+        const targetStretch = motionQuery.matches ? 0 : Math.min(0.28, speed * 0.00026);
+        smoothStretch += (targetStretch - smoothStretch) * (1 - Math.exp(-9 * dt));
+
+        // Continuous shortest-path rotation so it never snaps abruptly
+        if (speed > 20 && !motionQuery.matches) {
+          const ang = Math.atan2(velY, velX);
+          let diff = ang - smoothAngle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          smoothAngle += diff * (1 - Math.exp(-9 * dt));
+        }
+
+        const breathe = motionQuery.matches ? 0 : Math.sin(now * 0.00105) * 0.014;
+        const radius = Math.min(168, Math.max(58, Math.min(window.innerWidth, window.innerHeight) * 0.13));
+        const maxDiam = isHero ? Math.min(vw * 0.44, vh * 0.44) : Math.min(vw * 0.34, vh * 0.32);
+        const diameter = Math.min(radius * 2, Math.max(116, maxDiam));
+
+        const cx = Math.max(diameter / 2, Math.min(vw - diameter / 2, lensX));
+        const cy = Math.max(diameter / 2, Math.min(vh - diameter / 2, lensY));
+
+        lens.style.width = `${diameter}px`;
+        lens.style.height = `${diameter}px`;
+
+        const sx = 1 + smoothStretch + breathe;
+        const sy = 1 - smoothStretch * 0.42 + breathe;
+
+        lens.style.transform =
+          `translate3d(${(cx - diameter / 2).toFixed(2)}px, ${(cy - diameter / 2).toFixed(2)}px, 0) ` +
+          `rotate(${smoothAngle.toFixed(4)}rad) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+
+        // Fixed off-screen lamp top-left -> tiny natural glint shifts around droplet shoulder
+        const glx = -vw * 0.15 - cx;
+        const gly = -vh * 0.18 - cy;
+        const gl = Math.hypot(glx, gly) || 1;
+        lens.style.setProperty('--hx', ((glx / gl) * 34).toFixed(1));
+        lens.style.setProperty('--hy', ((gly / gl) * 34).toFixed(1));
+
+        // Strength peaks on the title (1.0), floor 0.4 far away, eased gently
+        const curTitleY = isHero ? tCY : (titleEl ? titleEl.getBoundingClientRect().top + tH / 2 : tCY);
+        const curTitleX = isHero ? tCX : (titleEl ? titleEl.getBoundingClientRect().left + tW / 2 : tCX);
+        const dist = Math.hypot(cx - curTitleX, cy - curTitleY);
+        const targetStrength = 0.42 + 0.58 * (1 - Math.min(1, dist / Math.max(vw * 0.55, 1)));
+        smoothStrength += (targetStrength - smoothStrength) * (motionQuery.matches ? 1 : 1 - Math.exp(-5.5 * dt));
+
+        // Clear magnification: 1.13x far -> 1.32x near heading
+        const zoom = 1 + 0.32 * smoothStrength;
+
+        const baseDisp = BASE_DISP * smoothStrength;
+        if (Math.abs(baseDisp - lastDisp) > 0.25) {
+          lastDisp = baseDisp;
+          dispR?.setAttribute('scale', (baseDisp * R_MULT).toFixed(2));
+          dispG?.setAttribute('scale', (baseDisp * G_MULT).toFixed(2));
+          dispB?.setAttribute('scale', (baseDisp * B_MULT).toFixed(2));
+        }
+
+        // Mirror Membrane black dots onto the cloned canvas inside the hero droplet
+        if (isHero && clonedCanvas) {
+          const srcCanvas = hostEl.querySelector<HTMLCanvasElement>('.particle-canvas');
+          const mctx = clonedCanvas.getContext('2d');
+          if (srcCanvas && mctx && srcCanvas.width > 0 && srcCanvas.height > 0) {
+            mctx.clearRect(0, 0, clonedCanvas.width, clonedCanvas.height);
+            mctx.drawImage(srcCanvas, 0, 0, clonedCanvas.width, clonedCanvas.height);
+          }
+        }
+
+        // Align cloned scene 0.0px under the droplet (accounting for scrollY on subpages!)
+        const sampleY = isHero ? cy : cy + window.scrollY;
+        if (sceneWrap) {
+          sceneWrap.style.transform =
+            `translate3d(${(diameter / 2).toFixed(2)}px, ${(diameter / 2).toFixed(2)}px, 0) ` +
+            `scale(${(1 / sx).toFixed(4)}, ${(1 / sy).toFixed(4)}) rotate(${(-smoothAngle).toFixed(4)}rad) ` +
+            `scale(${zoom.toFixed(4)}) translate3d(${(-cx).toFixed(2)}px, ${(-sampleY).toFixed(2)}px, 0)`;
+        }
+
+        // C¹-continuous paired harmonic blob (always smooth, never kinked or broken!)
+        if (motionQuery.matches) {
+          lens.style.borderRadius = '50%';
+        } else {
+          const p = now * 0.0008;
+          const a = 50 + Math.sin(p) * 4.5 + Math.sin(p * 1.6 + 0.8) * 1.4;
+          const c = 50 + Math.cos(p * 0.92 + 1.3) * 4.5 + Math.sin(p * 1.5 + 2.0) * 1.3;
+          const e = 50 + Math.cos(p * 0.88 + 0.4) * 4.2 + Math.cos(p * 1.45 + 1.7) * 1.2;
+          const f = 50 + Math.sin(p * 0.95 + 2.2) * 4.2 + Math.cos(p * 1.38 + 0.5) * 1.2;
+          lens.style.borderRadius =
+            `${a.toFixed(2)}% ${(100 - a).toFixed(2)}% ${c.toFixed(2)}% ${(100 - c).toFixed(2)}% / ` +
+            `${e.toFixed(2)}% ${f.toFixed(2)}% ${(100 - f).toFixed(2)}% ${(100 - e).toFixed(2)}%`;
+        }
+
+        if (!motionQuery.matches) frame = requestAnimationFrame(update);
+      };
+
+      const onPointerMove = (event: PointerEvent) => {
+        if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
+        if (isHero) {
+          const rect = hostEl.getBoundingClientRect();
+          targetX = event.clientX - rect.left;
+          targetY = event.clientY - rect.top;
+        } else {
+          targetX = event.clientX;
+          targetY = event.clientY;
+        }
+        active = true;
+        if (motionQuery.matches) update(performance.now());
+      };
+
+      const onPointerLeave = () => {
+        active = false;
+      };
+
+      const onResize = () => {
+        syncMetrics();
+        if (motionQuery.matches) update(performance.now());
+      };
+
+      const onMotionChange = () => {
+        if (motionQuery.matches) {
+          cancelAnimationFrame(frame);
+          update(performance.now());
+        } else {
+          lastTime = 0;
+          frame = requestAnimationFrame(update);
+        }
+      };
+
+      buildScene();
+      syncMetrics();
+
+      if (isHero) {
+        lensX = targetX = tCX + tW * 0.14;
+        lensY = targetY = tCY;
+      } else {
+        lensX = targetX = vw * 0.68;
+        lensY = targetY = Math.min(vh * 0.42, 320);
+      }
+
+      document.fonts?.ready?.then(() => {
+        syncMetrics();
+        if (!active && isHero) {
+          lensX = targetX = tCX + tW * 0.14;
+          lensY = targetY = tCY;
+        }
+        if (motionQuery.matches) update(performance.now());
+      });
+
+      window.addEventListener('pointermove', onPointerMove, { signal: controller.signal, passive: true });
+      document.addEventListener('pointerleave', onPointerLeave, { signal: controller.signal });
+      window.addEventListener('resize', onResize, { signal: controller.signal });
+      motionQuery.addEventListener('change', onMotionChange, { signal: controller.signal });
+
+      if (!isHero) {
+        hostEl.addEventListener('input', syncFormInputs, { signal: controller.signal, passive: true });
+        hostEl.addEventListener('change', syncFormInputs, { signal: controller.signal, passive: true });
+        // Re-sync height when images/reveals finish settling
+        window.addEventListener('load', syncMetrics, { signal: controller.signal });
+      }
+
+      if (motionQuery.matches) update(performance.now());
+      else frame = requestAnimationFrame(update);
+
+      window.addEventListener(
+        'pagehide',
+        () => {
+          cancelAnimationFrame(frame);
+          controller.abort();
+        },
+        { once: true },
+      );
+    }
+  }
+</script>

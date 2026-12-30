@@ -1,0 +1,30 @@
+---
+import { about, skills } from '../data/portfolio';
+---
+
+<section class="section section-with-orbs" id="skills" aria-labelledby="skills-title">
+  <div class="ambient-orbs" aria-hidden="true">
+    <span class="orb orb-maroon"></span>
+    <span class="orb orb-rose"></span>
+    <span class="orb orb-peach"></span>
+  </div>
+  <div class="section-heading" data-reveal>
+    <p class="eyebrow">02 — Skills</p>
+    <h2 id="skills-title">Keahlian</h2>
+  </div>
+  <div class="skills-grid">
+    {
+      skills.map((skill, index) => (
+        <article class="glass-card skill-card" data-reveal style={`--delay: ${index * 70}ms`}>
+          <div class="card-index">0{index + 1}</div>
+          <h3>{skill.name}</h3>
+          <p>{skill.description}</p>
+          <div class="tag-list">{skill.tags.map((tag) => <span>{tag}</span>)}</div>
+        </article>
+      ))
+    }
+  </div>
+  <div class="learning-pillars" aria-label="Area pembelajaran" data-reveal style="--delay: 200ms">
+    {about.learningPillars.map((pillar) => <div class="pillar-row"><strong>{pillar.title}</strong><span>{pillar.desc}</span></div>)}
+  </div>
+</section>

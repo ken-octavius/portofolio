@@ -1,0 +1,19 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Hero from '../components/Hero.astro';
+import { profile } from '../data/portfolio';
+---
+
+<Layout
+  title={`${profile.displayName} | ${profile.kicker}`}
+  description={`${profile.name} — ${profile.tagline}`}
+  active="home"
+  showIdentity={false}
+  showFooter={false}
+  showScrollProgress={false}
+  bodyClass="is-home"
+>
+  <main class="home-main">
+    <Hero />
+  </main>
+</Layout>

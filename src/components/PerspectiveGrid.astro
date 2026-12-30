@@ -1,0 +1,50 @@
+---
+interface Props {
+  idSuffix?: string;
+  class?: string;
+}
+
+const { idSuffix = 'main', class: className = '' } = Astro.props;
+const gradId = `persp-fade-${idSuffix}`;
+
+// Convex 3D perspective wireframe grid matching ken-okta.modulify.website
+const latCount = 11;
+const latPaths: string[] = [];
+for (let i = 0; i < latCount; i++) {
+  const t = i / (latCount - 1);
+  const yEdge = 40 + t * 52;
+  const arch = (1 - t * 0.56) * 18;
+  const yMid = yEdge - arch;
+  latPaths.push(`M -16 ${yEdge.toFixed(2)} Q 50 ${yMid.toFixed(2)} 116 ${yEdge.toFixed(2)}`);
+}
+
+const lonCount = 17;
+const lonPaths: string[] = [];
+for (let i = 0; i < lonCount; i++) {
+  const u = (i / (lonCount - 1)) * 2 - 1;
+  const xTop = 50 + u * 26;
+  const xBot = 50 + u * 86;
+  const xCtrl = 50 + u * 45;
+  lonPaths.push(`M ${xTop.toFixed(2)} 31 Q ${xCtrl.toFixed(2)} 57 ${xBot.toFixed(2)} 96`);
+}
+---
+
+<svg
+  class={`perspective-grid ${className}`}
+  viewBox="0 30 100 58"
+  preserveAspectRatio="xMidYMax slice"
+  aria-hidden="true"
+>
+  <defs>
+    <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="rgba(20,18,26,0)" />
+      <stop offset="28%" stop-color="rgba(20,18,26,0.28)" />
+      <stop offset="72%" stop-color="rgba(20,18,26,0.2)" />
+      <stop offset="100%" stop-color="rgba(20,18,26,0.06)" />
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke={`url(#${gradId})`} stroke-width="0.22">
+    {latPaths.map((d) => <path d={d} vector-effect="non-scaling-stroke" />)}
+    {lonPaths.map((d) => <path d={d} vector-effect="non-scaling-stroke" />)}
+  </g>
+</svg>
