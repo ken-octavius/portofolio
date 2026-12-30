@@ -1,7 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import Hero from '../components/Hero.astro';
-import ShaderBg from '../components/ShaderBg';
 import { profile } from '../data/portfolio';
 ---
 
@@ -14,18 +13,6 @@ import { profile } from '../data/portfolio';
   bodyClass="is-home"
 >
   <main class="home-main">
-    <div class="shader-bg-wrap" aria-hidden="true">
-      <ShaderBg client:only="react" />
-    </div>
     <Hero />
   </main>
 </Layout>
-
-<style>
-  .shader-bg-wrap {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-  }
-</style>

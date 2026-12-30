@@ -1,7 +1,6 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import PerspectiveGrid from '../components/PerspectiveGrid.astro';
-import LiquidDroplet from '../components/LiquidDroplet.astro';
 import { contact, profile } from '../data/portfolio';
 ---
 
@@ -17,7 +16,6 @@ import { contact, profile } from '../data/portfolio';
   <main class="subpage-main">
     <section class="subpage-hero" aria-labelledby="contact-heading">
       <div class="subpage-hero-bg" aria-hidden="true">
-        <div class="gradient-aura gradient-aura-b"></div>
         <div class="subpage-hero-fade"></div>
         <PerspectiveGrid idSuffix="contact" class="subpage-persp" />
       </div>
@@ -31,18 +29,10 @@ import { contact, profile } from '../data/portfolio';
           <h1 class="subpage-h1" id="contact-heading">{contact.heading}</h1>
           <p class="subpage-lead">{contact.subtitle}</p>
         </div>
-        <div class="subpage-droplet" data-reveal style="--delay: 160ms">
-          <LiquidDroplet size={120} />
-        </div>
       </div>
     </section>
 
     <section class="subpage-section" aria-labelledby="reach-heading">
-      <div class="ambient-orbs ambient-orbs-alt" aria-hidden="true">
-        <span class="orb orb-maroon"></span>
-        <span class="orb orb-rose"></span>
-        <span class="orb orb-peach"></span>
-      </div>
       <div class="subpage-inner">
         <div class="subpage-section-head" data-reveal>
           <p class="subpage-eyebrow" id="reach-heading">
@@ -128,6 +118,7 @@ import { contact, profile } from '../data/portfolio';
               <span>Send message</span>
               <span class="submit-arrow" aria-hidden="true">→</span>
             </button>
+            <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
           </form>
         </div>
       </div>
@@ -136,24 +127,73 @@ import { contact, profile } from '../data/portfolio';
 </Layout>
 
 <script>
-  import { profile } from '../data/portfolio';
+  // Web3Forms async submission — no backend required.
+  const ACCESS_KEY = 'd5dbb15e-0caa-471f-8de5-f859c8f6b906';
+  const ENDPOINT = 'https://api.web3forms.com/submit';
 
   const form = document.querySelector<HTMLFormElement>('#contact-form');
   const textarea = document.querySelector<HTMLTextAreaElement>('#contact-message');
   const counter = document.querySelector<HTMLElement>('#msg-counter');
+  const status = document.querySelector<HTMLElement>('#form-status');
+  const submitBtn = form?.querySelector<HTMLButtonElement>('button[type="submit"]');
+  const submitLabel = submitBtn?.querySelector<HTMLElement>('span');
 
   textarea?.addEventListener('input', () => {
     if (counter) counter.textContent = `${textarea.value.length} / 4000`;
   });
 
-  form?.addEventListener('submit', (event) => {
+  form?.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (!submitBtn || submitBtn.disabled) return;
+
     const data = new FormData(form);
     const name = String(data.get('name') || '');
     const email = String(data.get('email') || '');
-    const topic = String(data.get('topic') || 'Hello');
+    const topic = String(data.get('topic') || 'Just saying hello');
     const message = String(data.get('message') || '');
-    const body = `Name: ${name}\nEmail: ${email}\nTopic: ${topic}\n\n${message}`;
-    window.location.href = `mailto:${profile.email}?subject=${encodeURIComponent(`[${topic}] Message from ${name}`)}&body=${encodeURIComponent(body)}`;
+
+    submitBtn.disabled = true;
+    if (submitLabel) submitLabel.textContent = 'Sending...';
+    if (status) {
+      status.textContent = '';
+      status.classList.remove('is-success', 'is-error');
+    }
+
+    try {
+      const response = await fetch(ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          access_key: ACCESS_KEY,
+          subject: `New portfolio message — ${topic}`,
+          from_name: 'Portfolio Contact',
+          name,
+          email,
+          topic,
+          message,
+        }),
+      });
+      const result = await response.json();
+
+      if (response.ok && result.success) {
+        if (status) {
+          status.textContent = 'Thank you! Your message was sent successfully.';
+          status.classList.add('is-success');
+        }
+        form.reset();
+        if (counter) counter.textContent = '0 / 4000';
+      } else if (status) {
+        status.textContent = result.message || 'Something went wrong. Please try again.';
+        status.classList.add('is-error');
+      }
+    } catch {
+      if (status) {
+        status.textContent = 'Network error — please check your connection and try again.';
+        status.classList.add('is-error');
+      }
+    } finally {
+      submitBtn.disabled = false;
+      if (submitLabel) submitLabel.textContent = 'Send message';
+    }
   });
 </script>

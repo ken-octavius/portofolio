@@ -1,8 +1,12 @@
 ---
 import '../styles/global.css';
+import { ClientRouter } from 'astro:transitions';
 import { site } from '../data/site';
+import { profile } from '../data/portfolio';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
+import CursorGlow from '../components/CursorGlow.astro';
+import ShaderBg from '../components/ShaderBg';
 
 interface Props {
   title?: string;
@@ -27,6 +31,33 @@ const {
 const pageTitle = title ? `${title} — ${site.name}` : site.title;
 const canonical = new URL(Astro.url.pathname, site.url).href.replace(/\/$/, '') || site.url;
 const ogImage = new URL(site.ogImage, site.url).href;
+
+const personSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: site.author,
+  alternateName: ['Kenzie Oktavian', 'Ken Octavius'],
+  url: site.url,
+  image: ogImage,
+  jobTitle: 'Computer & Network Engineering Student',
+  description: site.description,
+  email: `mailto:${profile.email}`,
+  sameAs: [profile.githubUrl, profile.youtubeUrl],
+  knowsAbout: [
+    'Computer Networking',
+    'Linux',
+    'MikroTik',
+    'Cisco',
+    'IT Infrastructure',
+    'Cybersecurity',
+  ],
+  address: {
+    '@type': 'PostalAddress',
+    addressLocality: 'Pekalongan',
+    addressRegion: 'Central Java',
+    addressCountry: 'ID',
+  },
+};
 ---
 
 <!doctype html>
@@ -34,7 +65,7 @@ const ogImage = new URL(site.ogImage, site.url).href;
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#FBFCFA" />
+    <meta name="theme-color" content="#8B1A24" />
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
     <meta name="keywords" content={site.keywords.join(', ')} />
@@ -56,7 +87,7 @@ const ogImage = new URL(site.ogImage, site.url).href;
     <meta name="twitter:image" content={ogImage} />
 
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/images/ken-logo.png" />
+    <link rel="apple-touch-icon" href="/images/apple-touch-icon.png" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -65,8 +96,16 @@ const ogImage = new URL(site.ogImage, site.url).href;
       rel="stylesheet"
     />
     <link rel="sitemap" href="/sitemap-index.xml" />
+
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(personSchema)} />
+
+    <ClientRouter />
   </head>
   <body class={bodyClass}>
+    <div class="global-shader" transition:persist="global-shader" aria-hidden="true">
+      <ShaderBg client:only="react" />
+    </div>
+    <CursorGlow />
     {showScrollProgress && (
       <div class="scroll-progress" aria-hidden="true">
         <span id="scroll-progress-bar"></span>
@@ -76,23 +115,22 @@ const ogImage = new URL(site.ogImage, site.url).href;
     <slot />
     {showFooter && <Footer />}
     <script>
-      const bar = document.getElementById('scroll-progress-bar');
-      if (bar) {
-        const update = () => {
-          const max = document.documentElement.scrollHeight - window.innerHeight;
-          const p = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
-          bar.style.transform = `scaleY(${p})`;
-        };
-        update();
-        window.addEventListener('scroll', update, { passive: true });
-        window.addEventListener('resize', update, { passive: true });
-      }
+      // Idempotent wiring so ClientRouter navigation never stacks listeners.
+      const updateProgress = () => {
+        const bar = document.getElementById('scroll-progress-bar');
+        if (!bar) return;
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        const p = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+        bar.style.transform = `scaleY(${p})`;
+      };
 
-      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const reveals = document.querySelectorAll<HTMLElement>('[data-reveal]');
-      if (reduce || !('IntersectionObserver' in window)) {
-        reveals.forEach((el) => el.classList.add('is-visible'));
-      } else {
+      const setupReveals = () => {
+        const revealEls = document.querySelectorAll<HTMLElement>('[data-reveal]');
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduce || !('IntersectionObserver' in window)) {
+          revealEls.forEach((el) => el.classList.add('is-visible'));
+          return;
+        }
         const io = new IntersectionObserver(
           (entries) => {
             for (const entry of entries) {
@@ -103,8 +141,38 @@ const ogImage = new URL(site.ogImage, site.url).href;
           },
           { rootMargin: '0px 0px -6% 0px', threshold: 0.05 },
         );
-        reveals.forEach((el) => io.observe(el));
+        revealEls.forEach((el) => io.observe(el));
+      };
+
+      // Above-the-fold hero text must never stay stuck at opacity: 0 when the
+      // ClientRouter swaps the page back to Home, so reveal it eagerly.
+      const setupHeroReveal = () => {
+        const heroReveals = document.querySelectorAll<HTMLElement>('.ken-hero [data-hero-reveal]');
+        if (!heroReveals.length) return;
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduce) {
+          heroReveals.forEach((el) => el.classList.add('is-revealed'));
+        } else {
+          requestAnimationFrame(() => heroReveals.forEach((el) => el.classList.add('is-revealed')));
+        }
+      };
+
+      const run = () => {
+        updateProgress();
+        setupReveals();
+        setupHeroReveal();
+      };
+
+      if (!document.documentElement.dataset.layoutBound) {
+        document.documentElement.dataset.layoutBound = 'true';
+        window.addEventListener('scroll', updateProgress, { passive: true });
+        window.addEventListener('resize', updateProgress, { passive: true });
+        document.addEventListener('DOMContentLoaded', run);
+        document.addEventListener('astro:page-load', run);
+        document.addEventListener('astro:after-swap', run);
       }
+
+      run();
     </script>
   </body>
 </html>

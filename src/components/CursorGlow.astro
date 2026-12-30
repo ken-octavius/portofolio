@@ -1,0 +1,111 @@
+---
+---
+
+<div class="cursor-glow" data-cursor-glow aria-hidden="true">
+  <span class="cursor-glow-spot"></span>
+</div>
+
+<style>
+  /* Ambient cursor spotlight — a soft, warm aurora that trails the pointer.
+     Layers above the animated ShaderBg (z 0) and below all page content (z 2+),
+     so it never covers or recolours text; `pointer-events: none` keeps the page
+     fully selectable / clickable underneath. */
+  .cursor-glow {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    pointer-events: none;
+    mix-blend-mode: soft-light;
+  }
+
+  .cursor-glow-spot {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 450px;
+    height: 450px;
+    margin: -225px 0 0 -225px;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at center,
+      rgba(245, 220, 198, 0.72) 0%,
+      rgba(231, 174, 126, 0.46) 26%,
+      rgba(224, 111, 136, 0.26) 52%,
+      rgba(224, 111, 136, 0) 72%
+    );
+    opacity: 0.16;
+    will-change: transform, opacity;
+    transform: translate3d(50vw, 42vh, 0);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .cursor-glow {
+      display: none;
+    }
+  }
+</style>
+
+<script>
+  const host = document.querySelector<HTMLElement>('[data-cursor-glow]');
+  const spot = host?.querySelector<HTMLElement>('.cursor-glow-spot');
+  const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  if (host && spot && !motionQuery.matches) {
+    const baseOpacity = 0.16;
+    let targetX = window.innerWidth * 0.5;
+    let targetY = window.innerHeight * 0.42;
+    let curX = targetX;
+    let curY = targetY;
+    let clock = 0;
+    let lastTime = 0;
+    let frame = 0;
+    let running = true;
+
+    // Only steer the glow for real pointers; ignore touch so it never sticks.
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
+      targetX = event.clientX;
+      targetY = event.clientY;
+    };
+
+    // When the pointer stops or leaves the window we simply stop updating the
+    // target — the glow breathes in place at its last position, never snapping
+    // back to the centre.
+    const update = (now: number) => {
+      const dt = lastTime ? Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000)) : 1 / 60;
+      lastTime = now;
+      clock += dt;
+
+      // Framerate-independent lerp for an extra-smooth, slightly lazy follow.
+      const follow = 1 - Math.pow(0.0009, dt);
+      curX += (targetX - curX) * follow;
+      curY += (targetY - curY) * follow;
+
+      const pulse = Math.sin(clock * 0.85);
+      const breathe = 1 + 0.06 * pulse;
+      spot.style.transform = `translate3d(${curX.toFixed(2)}px, ${curY.toFixed(2)}px, 0) scale(${breathe.toFixed(4)})`;
+      spot.style.opacity = (baseOpacity * (0.92 + 0.16 * pulse)).toFixed(4);
+
+      if (running) frame = requestAnimationFrame(update);
+    };
+
+    const stop = () => {
+      running = false;
+      cancelAnimationFrame(frame);
+    };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+
+    motionQuery.addEventListener?.('change', () => {
+      if (motionQuery.matches) {
+        stop();
+        host.style.display = 'none';
+      }
+    });
+
+    window.addEventListener('pagehide', stop, { once: true });
+
+    frame = requestAnimationFrame(update);
+  }
+</script>
