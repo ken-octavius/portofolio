@@ -172,6 +172,7 @@ textarea {
 
 /* ---------- Home Hero (single viewport, matches ken-okta.modulify.website) ---------- */
 .home-main {
+  position: relative;
   width: 100%;
   height: 100dvh;
   overflow: hidden;
@@ -186,7 +187,7 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg);
+  background: transparent;
 }
 
 .ken-hero-backdrop {
@@ -194,7 +195,7 @@ textarea {
   z-index: 0;
   inset: 0;
   overflow: hidden;
-  background: var(--bg);
+  background: transparent;
   pointer-events: none;
 }
 
@@ -378,6 +379,10 @@ textarea {
   overflow: hidden;
   background: var(--bg);
   will-change: transform;
+}
+
+.is-home .lens-scene {
+  background: transparent;
 }
 
 .lens-scene-backdrop {
