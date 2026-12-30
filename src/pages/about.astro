@@ -1,11 +1,11 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import PerspectiveGrid from '../components/PerspectiveGrid.astro';
-import { about, profile } from '../data/portfolio';
+import { about } from '../data/portfolio';
 ---
 
 <Layout
-  title={`About | ${profile.displayName}`}
+  title={`About`}
   description={about.intro}
   active="about"
   showIdentity={true}

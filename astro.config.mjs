@@ -1,16 +1,17 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
+import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
-  // set this to your domain (used for canonical URLs and the sitemap, if you add one)
-  site: 'https://ken-octavius.vercel.app',
+  site: 'https://portofolio-ken-octavius.vercel.app',
   base: '/',
   output: 'static',
+  // directory format (about/index.html) so clean URLs like /about resolve correctly on Vercel
   build: {
-    // pages are emitted as index.html / 404.html, so dist/ also works when opened from disk hosting
-    format: 'file',
+    format: 'directory',
   },
+  integrations: [sitemap()],
   vite: {
     plugins: [tailwindcss()],
   },
