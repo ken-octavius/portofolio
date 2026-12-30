@@ -1,15 +1,15 @@
 :root {
   --bg: #fbfcfa;
-  --fg: #121016;
-  --fg-muted: rgba(18, 16, 22, 0.7);
-  --fg-subtle: rgba(18, 16, 22, 0.56);
+  --fg: #1a0e13;
+  --fg-muted: rgba(26, 14, 19, 0.78);
+  --fg-subtle: rgba(26, 14, 19, 0.64);
   --maroon: #701226;
   --maroon-bright: #801c32;
   --rose: #e06f88;
   --peach: #e7ae7e;
   --blush-light: #fbf4f5;
-  --border: rgba(18, 16, 22, 0.12);
-  --border-soft: rgba(18, 16, 22, 0.08);
+  --border: rgba(112, 18, 38, 0.16);
+  --border-soft: rgba(112, 18, 38, 0.1);
   --font-sans: 'Inter', 'Helvetica Neue', Helvetica, Arial, system-ui, sans-serif;
   --font-heading: 'Syne', 'Inter', system-ui, sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
@@ -94,13 +94,19 @@ textarea {
   top: 22px;
   left: clamp(18px, 4.2vw, 56px);
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 11px;
   transition: opacity 0.2s var(--ease);
 }
 
 .page-identity:hover {
   opacity: 0.72;
+}
+
+.page-identity-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .page-identity-name {
@@ -113,9 +119,9 @@ textarea {
 }
 
 .page-identity-kicker {
-  color: var(--fg-subtle);
+  color: rgba(26, 14, 19, 0.64);
   font-size: 0.56rem;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.2em;
   text-transform: uppercase;
 }
@@ -288,16 +294,17 @@ textarea {
   margin: 0;
   color: var(--fg);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.22em;
   text-transform: uppercase;
+  text-shadow: 0 1px 12px rgba(251, 252, 250, 0.65);
 }
 
 .ken-tagline {
   margin: 10px 0 0;
-  color: rgba(18, 16, 22, 0.82);
+  color: #2a141b;
   font-size: clamp(13px, 1.15vw, 16px);
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.4;
 }
 
@@ -337,9 +344,9 @@ textarea {
 }
 
 .ken-copyright {
-  color: var(--blush-light);
+  color: rgba(26, 14, 19, 0.66);
   font-size: 10px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
@@ -567,6 +574,49 @@ textarea {
   pointer-events: none;
 }
 
+/* ---------- Animated-gradient theme layers (subpages & 404) ---------- */
+.shader-bg-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.gradient-aura {
+  position: absolute;
+  inset: -12%;
+  filter: blur(90px);
+  opacity: 0.55;
+  background:
+    radial-gradient(42% 54% at 18% 26%, rgba(112, 18, 38, 0.5) 0%, rgba(112, 18, 38, 0) 100%),
+    radial-gradient(38% 46% at 82% 20%, rgba(224, 111, 136, 0.42) 0%, rgba(224, 111, 136, 0) 100%),
+    radial-gradient(44% 52% at 64% 82%, rgba(231, 174, 126, 0.36) 0%, rgba(231, 174, 126, 0) 100%),
+    radial-gradient(36% 44% at 30% 74%, rgba(166, 61, 85, 0.34) 0%, rgba(166, 61, 85, 0) 100%);
+  animation: aura-drift 26s var(--ease) infinite alternate;
+  will-change: transform, opacity;
+}
+
+.gradient-aura-b {
+  animation-duration: 32s;
+  animation-direction: alternate-reverse;
+  opacity: 0.48;
+}
+
+@keyframes aura-drift {
+  0% {
+    transform: translate3d(-2.5%, -1.5%, 0) scale(1);
+  }
+
+  50% {
+    transform: translate3d(2%, 2%, 0) scale(1.06);
+  }
+
+  100% {
+    transform: translate3d(-1.5%, 2.5%, 0) scale(1.02);
+  }
+}
+
 /* ---------- Subpages (/about, /contact) ---------- */
 .subpage-main {
   position: relative;
@@ -631,9 +681,9 @@ textarea {
   align-items: center;
   gap: 10px;
   margin: 12px 0 0;
-  color: var(--fg-subtle);
+  color: rgba(26, 14, 19, 0.72);
   font-size: 10px;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
@@ -654,6 +704,14 @@ textarea {
   grid-column: span 9;
 }
 
+.subpage-droplet {
+  position: absolute;
+  z-index: 1;
+  top: clamp(96px, 12vh, 150px);
+  right: clamp(20px, 8vw, 120px);
+  grid-column: span 3;
+}
+
 .subpage-h1 {
   margin: 0;
   color: var(--fg);
@@ -667,8 +725,9 @@ textarea {
 .subpage-lead {
   max-width: 640px;
   margin: 28px 0 0;
-  color: var(--fg-muted);
+  color: rgba(26, 14, 19, 0.84);
   font-size: clamp(1rem, 1.45vw, 1.18rem);
+  font-weight: 500;
   line-height: 1.72;
 }
 
@@ -698,7 +757,8 @@ textarea {
   left: 4%;
   width: 340px;
   height: 340px;
-  background: rgba(128, 28, 50, 0.2);
+  background: rgba(112, 18, 38, 0.26);
+  animation: orb-float 18s ease-in-out infinite alternate;
 }
 
 .orb-rose {
@@ -706,7 +766,8 @@ textarea {
   right: 8%;
   width: 320px;
   height: 320px;
-  background: rgba(224, 111, 136, 0.3);
+  background: rgba(224, 111, 136, 0.36);
+  animation: orb-float 22s ease-in-out infinite alternate-reverse;
 }
 
 .orb-peach {
@@ -714,7 +775,18 @@ textarea {
   left: 34%;
   width: 360px;
   height: 280px;
-  background: rgba(231, 174, 126, 0.3);
+  background: rgba(231, 174, 126, 0.36);
+  animation: orb-float 26s ease-in-out infinite alternate;
+}
+
+@keyframes orb-float {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  100% {
+    transform: translate3d(3%, -4%, 0) scale(1.08);
+  }
 }
 
 .ambient-orbs-alt .orb-maroon {
@@ -750,9 +822,9 @@ textarea {
 
 /* Light frosted glass cards */
 .light-glass-card {
-  border: 1px solid rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.8);
   border-radius: clamp(18px, 2vw, 26px);
-  background: rgba(255, 255, 255, 0.56);
+  background: rgba(255, 255, 255, 0.66);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   box-shadow:
@@ -816,12 +888,12 @@ textarea {
 
 .skill-tags span {
   padding: 6px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(112, 18, 38, 0.16);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.62);
-  color: rgba(18, 16, 22, 0.82);
+  background: rgba(255, 255, 255, 0.72);
+  color: rgba(26, 14, 19, 0.88);
   font-size: 0.76rem;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 /* ---------- Contact page ---------- */
@@ -853,9 +925,9 @@ textarea {
 }
 
 .reach-label {
-  color: var(--fg-subtle);
+  color: rgba(26, 14, 19, 0.66);
   font-size: 0.7rem;
-  font-weight: 600;
+  font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
 }
@@ -903,7 +975,7 @@ textarea {
 
 .light-contact-form label,
 .topic-group legend {
-  color: rgba(18, 16, 22, 0.78);
+  color: rgba(26, 14, 19, 0.86);
   font-size: 0.8rem;
   font-weight: 600;
 }
@@ -973,12 +1045,12 @@ textarea {
 
 .topic-pill-light span {
   padding: 8px 14px;
-  border: 1px solid rgba(18, 16, 22, 0.14);
+  border: 1px solid rgba(112, 18, 38, 0.18);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.55);
-  color: rgba(18, 16, 22, 0.78);
+  background: rgba(255, 255, 255, 0.66);
+  color: rgba(26, 14, 19, 0.86);
   font-size: 0.8rem;
-  font-weight: 500;
+  font-weight: 600;
   transition: all 0.2s var(--ease);
 }
 
@@ -1058,8 +1130,8 @@ textarea {
   place-items: center;
   border: 1px solid var(--border);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.65);
-  color: rgba(18, 16, 22, 0.72);
+  background: rgba(255, 255, 255, 0.72);
+  color: rgba(26, 14, 19, 0.8);
   transition: color 0.2s var(--ease), border-color 0.2s var(--ease), transform 0.2s var(--ease);
 }
 
@@ -1087,6 +1159,10 @@ textarea {
   .subpage-eyebrow,
   .subpage-header-copy {
     grid-column: span 12;
+  }
+
+  .subpage-droplet {
+    display: none;
   }
 
   .reach-col,
@@ -1128,6 +1204,10 @@ textarea {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .gradient-aura {
+    animation: none !important;
   }
 
   [data-hero-reveal],

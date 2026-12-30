@@ -1,5 +1,6 @@
 ---
 import { navigation, profile } from '../data/portfolio';
+import Logo from './Logo.astro';
 
 interface Props {
   active?: 'home' | 'about' | 'contact' | 'none';
@@ -11,9 +12,12 @@ const { active = 'home', showIdentity = false } = Astro.props;
 
 {
   showIdentity && (
-    <a class="page-identity" href="/">
-      <span class="page-identity-name">{profile.displayName}</span>
-      <span class="page-identity-kicker">{profile.kicker}</span>
+    <a class="page-identity" href="/" aria-label="Back to home">
+      <Logo size="md" />
+      <span class="page-identity-text">
+        <span class="page-identity-name">{profile.displayName}</span>
+        <span class="page-identity-kicker">{profile.kicker}</span>
+      </span>
     </a>
   )
 }

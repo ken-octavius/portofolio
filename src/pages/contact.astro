@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import PerspectiveGrid from '../components/PerspectiveGrid.astro';
+import LiquidDroplet from '../components/LiquidDroplet.astro';
 import { contact, profile } from '../data/portfolio';
 ---
 
@@ -16,6 +17,7 @@ import { contact, profile } from '../data/portfolio';
   <main class="subpage-main">
     <section class="subpage-hero" aria-labelledby="contact-heading">
       <div class="subpage-hero-bg" aria-hidden="true">
+        <div class="gradient-aura gradient-aura-b"></div>
         <div class="subpage-hero-fade"></div>
         <PerspectiveGrid idSuffix="contact" class="subpage-persp" />
       </div>
@@ -28,6 +30,9 @@ import { contact, profile } from '../data/portfolio';
         <div class="subpage-header-copy" data-reveal style="--delay: 80ms">
           <h1 class="subpage-h1" id="contact-heading">{contact.heading}</h1>
           <p class="subpage-lead">{contact.subtitle}</p>
+        </div>
+        <div class="subpage-droplet" data-reveal style="--delay: 160ms">
+          <LiquidDroplet size={120} />
         </div>
       </div>
     </section>

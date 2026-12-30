@@ -1,0 +1,113 @@
+---
+interface Props {
+  size?: number;
+  class?: string;
+}
+const { size = 132, class: className } = Astro.props;
+---
+
+<span
+  class:list={['liquid-droplet', className]}
+  style={`--drop-size:${size}px`}
+  aria-hidden="true"
+>
+  <span class="droplet-glass"></span>
+  <span class="droplet-gradient-catch"></span>
+  <span class="droplet-specular"></span>
+  <span class="droplet-caustic"></span>
+  <span class="droplet-rim"></span>
+</span>
+
+<style>
+  .liquid-droplet {
+    position: relative;
+    display: inline-block;
+    width: var(--drop-size);
+    height: var(--drop-size);
+    border-radius: 46% 54% 52% 48% / 55% 48% 52% 45%;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .liquid-droplet > span {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+  }
+
+  /* Glass body: refracts whatever sits behind it (the animated gradient) */
+  .droplet-glass {
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(6px) saturate(1.5) brightness(1.12) contrast(1.08);
+    -webkit-backdrop-filter: blur(6px) saturate(1.5) brightness(1.12) contrast(1.08);
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.65),
+      inset 0 -3px 6px rgba(112, 18, 38, 0.22),
+      inset 2px 0 4px rgba(255, 255, 255, 0.3);
+  }
+
+  /* Synchronized gradient layer: mimics the shader colors bending inside the drop */
+  .droplet-gradient-catch {
+    mix-blend-mode: soft-light;
+    background:
+      radial-gradient(60% 55% at 30% 28%, rgba(224, 111, 136, 0.65) 0%, rgba(224, 111, 136, 0) 70%),
+      radial-gradient(55% 60% at 72% 74%, rgba(112, 18, 38, 0.6) 0%, rgba(112, 18, 38, 0) 72%),
+      radial-gradient(45% 45% at 62% 30%, rgba(231, 174, 126, 0.55) 0%, rgba(231, 174, 126, 0) 70%);
+    animation: droplet-sway 9s ease-in-out infinite alternate;
+  }
+
+  /* Specular highlight: the "wet" glass glint */
+  .droplet-specular {
+    background:
+      radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.35) 5%, rgba(255, 255, 255, 0) 16%),
+      radial-gradient(circle at 68% 82%, rgba(255, 255, 255, 0.5) 0%, rgba(255, 255, 255, 0) 12%),
+      radial-gradient(ellipse 40% 26% at 50% 96%, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0) 65%);
+  }
+
+  /* Caustic focus: bright spot where light converges through the drop */
+  .droplet-caustic {
+    mix-blend-mode: screen;
+    background: radial-gradient(
+      circle at 54% 64%,
+      rgba(255, 235, 230, 0.4) 0%,
+      rgba(240, 180, 170, 0.16) 22%,
+      rgba(224, 111, 136, 0) 46%
+    );
+  }
+
+  /* Refractive rim */
+  .droplet-rim {
+    box-shadow:
+      inset 0 0 0 1.2px rgba(255, 255, 255, 0.55),
+      inset 0 0 10px -2px rgba(112, 18, 38, 0.35),
+      0 14px 26px -12px rgba(112, 18, 38, 0.4);
+  }
+
+  .droplet-gradient-catch,
+  .liquid-droplet {
+    animation: droplet-sway 9s ease-in-out infinite alternate;
+  }
+
+  @keyframes droplet-sway {
+    0% {
+      border-radius: 46% 54% 52% 48% / 55% 48% 52% 45%;
+      transform: rotate(0deg);
+    }
+
+    50% {
+      border-radius: 52% 48% 45% 55% / 48% 55% 45% 52%;
+    }
+
+    100% {
+      border-radius: 48% 52% 55% 45% / 52% 45% 55% 48%;
+      transform: rotate(3deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .liquid-droplet,
+    .droplet-gradient-catch {
+      animation: none !important;
+    }
+  }
+</style>

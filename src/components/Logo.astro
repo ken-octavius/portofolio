@@ -1,0 +1,19 @@
+---
+import { url } from '../utils/url';
+
+interface Props {
+  size?: 'md' | 'lg';
+  class?: string;
+}
+const { size = 'md', class: className } = Astro.props;
+const px = size === 'lg' ? 44 : 32;
+---
+
+<img
+  src={url('/images/logo-icon.svg')}
+  alt="Kenzie Oktavian logo"
+  width={px}
+  height={px}
+  class:list={['brand-logo', className]}
+  style={`width:${px}px;height:${px}px`}
+/>
